@@ -1,9 +1,9 @@
 class Gotab < Formula
   desc "Terminal editor for native cron jobs"
   homepage "https://github.com/Psylar87/gotab"
-  url "https://github.com/Psylar87/gotab/archive/20768fbe77b9b7be57f14f2651456f62bfdefeee.tar.gz"
+  url "https://github.com/Psylar87/gotab/archive/06b965de902ec29715fc9c79a237363c062309c9.tar.gz"
   version "0.2.0-pre.2"
-  sha256 "0e910eaaa3b69c3261734173103b01851ee36f22382a1eb076934f49bebfae64"
+  sha256 "5eef2abbbccc073e5bc2783ebedef8c7fe1af9440fdd2da672697bae23966d39"
   license "MIT"
 
   depends_on "go" => :build
