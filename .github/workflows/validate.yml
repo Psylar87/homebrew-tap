@@ -1,0 +1,60 @@
+name: Validate formula
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      FORMULA: psylar87/tap/gotab
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@0b16b605ebbe8881267b416ec353d8c56db035f2 # 2026.12.16.1
+        with:
+          stable: true
+          token: ${{ github.token }}
+      - name: Test updater
+        run: python3 -B -m unittest discover -s scripts
+      - name: Apply release candidate
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          python3 scripts/update.py apply "$TAG" "$DIGEST"
+          git diff -- Formula/gotab.rb
+      - name: Check style and audit
+        run: |
+          brew style Formula/gotab.rb
+          brew audit --strict "$FORMULA"
+      - name: Install and test public sources
+        run: |
+          if grep -q '^  version "0.2.0-pre.2"$' Formula/gotab.rb; then
+            echo "::notice::Private preview source; skipping network installation."
+            exit 0
+          fi
+          brew install "$FORMULA"
+          brew test "$FORMULA"
+          brew uninstall "$FORMULA"
