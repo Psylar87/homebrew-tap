@@ -30,6 +30,8 @@ jobs:
         with:
           persist-credentials: false
       - id: latest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/update.py discover
 
   validate:

@@ -1,12 +1,15 @@
 """Prepare a gotab formula update from a published stable release."""
 
 import hashlib
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
 import re
 import sys
-from urllib.request import urlopen
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 FORMULA = Path("Formula/gotab.rb")
 REPO = "Psylar87/gotab"
@@ -52,9 +55,41 @@ def update(text, tag, digest):
     return result
 
 
+def download(request, label, timeout):
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=timeout) as resp:
+                return resp.read()
+        except HTTPError as error:
+            error.close()
+            headers = error.headers or {}
+            retry = headers.get("Retry-After", "")
+            limited = (retry or headers.get("X-RateLimit-Remaining") == "0"
+                       or "rate limit" in str(error.reason).lower())
+            status = f"{label}: HTTP {error.code}"
+            if error.code == 429 or (error.code == 403 and limited):
+                wait = f"in {retry} seconds" if retry.isdecimal() else "after the limit resets"
+                raise RuntimeError(f"{status}: GitHub rate limit reached; rerun {wait}.") from None
+            if error.code not in (408, 500, 502, 503, 504) or retry:
+                raise RuntimeError(f"{status}; check GitHub access and availability.") from None
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead):
+            status = f"{label}: network error"
+        if attempt == 2:
+            raise RuntimeError(f"{status} after 3 attempts; rerun the workflow later.")
+        delay = 2 ** (attempt + 1)
+        print(f"{status}; retrying in {delay} seconds.", file=sys.stderr)
+        time.sleep(delay)
+
+
 def discover(text):
-    with urlopen(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=30) as resp:
-        release = json.load(resp)
+    request = Request(f"https://api.github.com/repos/{REPO}/releases/latest")
+    token = os.getenv("GITHUB_TOKEN")
+    if token:
+        # Never forward credentials on redirects or to the source archive.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    elif os.getenv("GITHUB_ACTIONS") == "true":
+        raise RuntimeError("Release discovery requires GITHUB_TOKEN in GitHub Actions.")
+    release = json.loads(download(request, "GitHub release API", timeout=30))
     tag = release["tag_name"]
     if release["draft"] or release["prerelease"] or not release["published_at"]:
         raise ValueError("Expected a published stable release")
@@ -63,8 +98,7 @@ def discover(text):
         return
     if "checksums.txt" not in {asset["name"] for asset in release["assets"]}:
         raise ValueError("Release assets are incomplete")
-    with urlopen(source(tag), timeout=60) as resp:
-        digest = hashlib.sha256(resp.read()).hexdigest()
+    digest = hashlib.sha256(download(source(tag), "GitHub source archive", timeout=60)).hexdigest()
     update(text, tag, digest)
     print(f"Candidate: {tag} ({digest})")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
@@ -74,7 +108,10 @@ def discover(text):
 if __name__ == "__main__":
     formula = FORMULA.read_text()
     if sys.argv[1:] == ["discover"]:
-        discover(formula)
+        try:
+            discover(formula)
+        except RuntimeError as error:
+            sys.exit(str(error))
     elif len(sys.argv) == 4 and sys.argv[1] == "apply":
         FORMULA.write_text(update(formula, sys.argv[2], sys.argv[3]))
     else:

@@ -53,6 +53,12 @@ jobs. The updater waits for the release's `checksums.txt` asset and hashes
 the tagged source archive separately from GoReleaser's prebuilt binaries.
 If the formula is current, the workflow stops after discovery.
 
+Discovery uses the workflow's read-only `GITHUB_TOKEN` for the release API.
+Source archives download anonymously. Temporary network and server failures
+get up to two retries. If GitHub reports a rate limit, wait for it to reset
+and run a fresh preview or let the next scheduled check run. Failed checks
+leave the formula unchanged.
+
 ### Enable automatic updates
 
 Set the tap repository's Actions variable `AUTO_UPDATE_GOTAB` to `true`
