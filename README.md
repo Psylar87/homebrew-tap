@@ -8,11 +8,9 @@ Homebrew formulae for macOS and Linux.
 current user's crontab. Homebrew builds it from source with Go. System
 cron continues to run installed jobs after you quit or uninstall gotab.
 
-**Pre-release:** This tap is under development. The formula pins a private
-source snapshot for testing. Public installation will be available after the
-first release.
+### Install
 
-### After publication
+With [Homebrew](https://brew.sh/) installed and `crontab` on your `PATH`, run:
 
 ```sh
 brew install psylar87/tap/gotab
@@ -20,12 +18,19 @@ gotab --version
 gotab
 ```
 
-If Homebrew asks for trust, review `Formula/gotab.rb` before trusting the
-formula. To update or remove gotab:
+If Homebrew asks for trust, review [the formula](Formula/gotab.rb) before
+accepting. Homebrew installs Go as needed to build gotab.
+
+### Update
 
 ```sh
 brew update
 brew upgrade gotab
+```
+
+### Uninstall
+
+```sh
 brew uninstall gotab
 ```
 
@@ -36,24 +41,23 @@ logs stay in place.
 
 **Validate formula** runs on pushes and pull requests to `main` and can be
 started manually. It checks the updater, formula style and strict Homebrew
-audit on macOS and Linux. The private preview skips installation. Stable
-formulae must also pass `brew install`, `brew test` and `brew uninstall`.
+audit on macOS and Linux. Both platforms build gotab from source, test
+the installed version and help output, and check that sample backups
+and logs survive uninstallation.
 
-### First public release
+### Preview an update
 
-1. Wait for gotab's public GitHub release and its `checksums.txt` asset.
-   The updater uses public downloads and has no access to private gotab sources.
-2. In Actions, run **Update gotab** on `main` with **publish** unchecked.
-   Review the proposed diff and both validation jobs. The updater hashes the
-   tagged source archive separately from GoReleaser's prebuilt binaries.
-   It replaces the preview version with the version inferred from the tag.
-3. When ready to allow automated commits, set the tap repository's Actions
-   variable `AUTO_UPDATE_GOTAB` to `true`. This also enables daily updates.
-   Run **Update gotab** with **publish** checked to update immediately.
-4. Remove the preview notice and verify installation without GitHub credentials
-   once the tap is public.
+In Actions, run **Update gotab** on `main` with **publish** unchecked.
+For a newer stable release, review the proposed diff and both validation
+jobs. The updater waits for the release's `checksums.txt` asset and hashes
+the tagged source archive separately from GoReleaser's prebuilt binaries.
+If the formula is current, the workflow stops after discovery.
 
-### Subsequent releases
+### Enable automatic updates
+
+Set the tap repository's Actions variable `AUTO_UPDATE_GOTAB` to `true`
+to enable daily updates. To update immediately while automation is enabled,
+run **Update gotab** with **publish** checked.
 
 At 08:27 UTC each day, the enabled workflow checks GitHub's latest stable
 gotab release. It accepts only newer `vX.Y.Z` versions. Both platforms must

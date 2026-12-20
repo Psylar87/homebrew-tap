@@ -49,12 +49,18 @@ jobs:
         run: |
           brew style Formula/gotab.rb
           brew audit --strict "$FORMULA"
-      - name: Install and test public sources
+      - name: Install, test and verify data survives uninstall
         run: |
-          if grep -q '^  version "0.2.0-pre.2"$' Formula/gotab.rb; then
-            echo "::notice::Private preview source; skipping network installation."
-            exit 0
-          fi
+          export GOTAB_HOME="$RUNNER_TEMP/gotab-data"
+          (
+            umask 077
+            mkdir -p "$GOTAB_HOME/backups" "$GOTAB_HOME/logs"
+            echo '# test backup' > "$GOTAB_HOME/backups/sample.crontab"
+            echo 'test log' > "$GOTAB_HOME/logs/sample.stdout.log"
+          )
+          cp -R "$GOTAB_HOME" "$RUNNER_TEMP/expected-data"
           brew install "$FORMULA"
           brew test "$FORMULA"
+          gotab --version
           brew uninstall "$FORMULA"
+          diff -r "$RUNNER_TEMP/expected-data" "$GOTAB_HOME"
